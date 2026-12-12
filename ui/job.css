@@ -1,0 +1,74 @@
+/* The progress window. From "jb-head" on, the rules are MiniDisc Manager's. */
+:root { --accent-2:#b23cff; --chip:#272d3b; --panel:#161a23; --panel-2:#222837; --muted:#8d94a6; --warn:#ffb01e; }
+#job { position:fixed; z-index:20; left:50%; top:70px; transform:translateX(-50%); width:560px; max-width:calc(100% - 24px); max-height:calc(100vh - 90px); overflow:auto;
+  background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:0 18px 60px rgba(0,0,0,.65); padding:0 18px 16px; }
+#job[hidden] { display:none; }
+#jobGrip { cursor:move; padding:14px 0 0; font-size:17px; font-weight:600; }
+.jb-step .bar { background:var(--chip); border-radius:4px; overflow:hidden; }
+.jb-step .bar div { height:100%; width:0; background:linear-gradient(90deg,var(--accent),var(--accent-2)); transition:width .4s; }
+.jb-step .sub, .meta { font-size:12px; color:var(--muted); }
+  /* The step-by-step progress window of a long job (jobBoard) */
+  .jb-head { display: flex; gap: 18px; align-items: center; margin: 14px 0 10px; }
+  .jb-ring { flex: none; width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--accent) 0, var(--accent-2) var(--p, 0%), var(--chip) var(--p, 0%)); }
+  .jb-art { width: 94px; height: 94px; border-radius: 50%; background: var(--panel); display: grid; place-items: center; position: relative; overflow: hidden; }
+  .jb-art svg { width: 70px; height: 70px; }
+  .jb-art .a { fill: var(--accent); } .jb-art .b { fill: var(--accent-2); } .jb-art .c { fill: var(--ok); } .jb-art .d { fill: var(--warn); } .jb-art .m { fill: var(--muted); }
+  .jb-art .line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
+  .jb-art .eq rect { transform-box: fill-box; transform-origin: center; animation: jbeq .9s ease-in-out infinite alternate; }
+  .jb-art .ripple { fill: none; stroke: var(--accent-2); stroke-width: 2; transform-origin: 32px 32px; animation: jbripple 1.8s ease-out infinite; }
+  .jb-art .part { transform: translateY(calc(var(--dy) * .8)); animation: jbpart 2.2s ease-in-out infinite alternate; }
+  .jb-art .bk { transform: translate(var(--dx), -4px); animation: jbback 2.2s ease-in-out infinite alternate; }
+  .jb-art .lead { transform-origin: 32px 57px; animation: jblead 1.1s ease-in-out infinite alternate; }
+  .jb-art .edge { stroke: var(--panel); stroke-width: 2; } .jb-art .mic { fill: var(--text); }
+  .jb-art .spk { animation: jbspk 1.4s ease-in-out infinite; }
+  .jb-art .fly { animation: jbfly 1.5s linear infinite; }
+  .jb-art .glass { position: absolute; inset: 0; margin: auto; animation: jbglass 3s ease-in-out infinite; }
+  .jb-art .jb-disc.jb-sp { width: 58px; height: 58px; background: radial-gradient(circle, var(--panel) 0 6px, var(--muted) 7px 9px, transparent 10px), conic-gradient(from 20deg, var(--panel-2), var(--ok) 14%, var(--panel-2) 28%, var(--warn) 48%, var(--panel-2) 63%, var(--ok) 82%, var(--panel-2)); animation-duration: 1.6s; }
+  .jb-art .jb-disc.jb-cd { background: radial-gradient(circle, var(--panel) 0 11px, #9aa3b2 12px 14px, transparent 15px), conic-gradient(#d7dce6, #9fd8ff 12%, #d7dce6 24%, #ffd9a8 38%, #c3c9d6 52%, #cdb6ff 64%, #d7dce6 78%, #b5f0cf 90%, #d7dce6); animation-duration: 1.2s; }
+  .jb-art svg.orbit { position: absolute; inset: 0; width: 94px; height: 94px; }
+  .jb-paused .jb-art *, .jb-paused .jb-dot { animation-play-state: paused !important; }
+  @keyframes jbeq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+  @keyframes jbripple { from { transform: scale(.35); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+  @keyframes jbpart { 0% { transform: translateY(calc(var(--dy) * .3)); } 70%, 100% { transform: translateY(var(--dy)); } }
+  @keyframes jbback { 0%, 10% { transform: translate(0, 0); opacity: .3; } 75%, 100% { transform: translate(var(--dx), -4px); opacity: 1; } }
+  @keyframes jblead { from { transform: scale(.95); } to { transform: scale(1.03); } }
+  @keyframes jbspk { 0%, 100% { opacity: .25; } 30% { opacity: 1; } }
+  @keyframes jbfly { from { transform: translateX(0); opacity: 0; } 20% { opacity: 1; } to { transform: translateX(26px); opacity: 0; } }
+  @keyframes jbglass { 0%, 100% { transform: translate(-9px, -7px); } 33% { transform: translate(11px, -2px); } 66% { transform: translate(0, 11px); } }
+  .jb-disc { width: 82px; height: 82px; border-radius: 50%; background: radial-gradient(circle, var(--panel) 0 9px, var(--muted) 10px 12px, transparent 13px), conic-gradient(from 20deg, var(--panel-2), var(--accent) 14%, var(--panel-2) 30%, var(--accent-2) 62%, var(--panel-2) 80%, var(--panel-2)); animation: jbspin 2.4s linear infinite; }
+  .jb-pct { font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .jb-left { font-weight: 600; }
+  .jb-steps { list-style: none; margin: 0; padding: 0; }
+  .jb-step { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+  .jb-dot { width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .jb-step[data-s="on"] .jb-dot { border-color: var(--chip); border-top-color: var(--accent); animation: jbspin .9s linear infinite; font-size: 0; }
+  .jb-step[data-s="done"] .jb-dot { border-color: var(--ok); background: var(--ok); color: #06150e; }
+  .jb-step[data-s="bad"] .jb-dot { border-color: var(--warn); color: var(--warn); }
+  .jb-step[data-s="wait"] b { color: var(--muted); font-weight: 500; }
+  .jb-time { font-size: 13px; color: var(--muted); white-space: nowrap; text-align: right; }
+  .jb-step[data-s="on"] .jb-time { color: var(--text); font-weight: 600; }
+  .jb-step .bar { grid-column: 2 / 4; margin: 7px 0 3px; height: 8px; }
+  .jb-step .sub { grid-column: 2 / 4; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }       /* a long track name wraps to a second line, so the % and the sizes at the end are never cut off */
+  .jb-step:not([data-s="on"]) .bar, .jb-step:not([data-s="on"]) .sub { display: none; }
+  .jb-tracks { max-height: 24vh; overflow: auto; border-top: 1px solid var(--line); margin-bottom: 10px; }
+  .jb-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 84px); gap: 10px; align-items: center; padding: 3px 0; font-size: 13px; }
+  .jb-row > span:first-child { overflow-wrap: anywhere; }                                  /* a long track name wraps instead of being cut with … */
+  .jb-row.jb-cols { position: sticky; top: 0; z-index: 5; background: var(--panel); color: var(--muted); font-size: 12px; }
+  .jb-row.jb-cols span + span { text-align: center; }
+  .jb-cell { position: relative; height: 15px; border-radius: 5px; background: var(--chip); overflow: hidden; text-align: center; font-size: 11px; line-height: 15px; font-weight: 700; }
+  .jb-cell i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .6s; }
+  .jb-cell.full i { background: var(--ok); }
+  .jb-cell.full.k-read i { background: color-mix(in srgb, var(--ok) 35%, #3fa9f5); }       /* each column its own green: blue-green (CD read), */
+  .jb-cell.full.k-prep i { background: color-mix(in srgb, var(--ok) 50%, #22c3dd); }       /* teal (surround), plain green (written), */
+  .jb-cell.k-store i, .jb-cell.full.k-store i { background: linear-gradient(90deg, #ff6b6b, #ffa94d, #ffe066, #69db7c, #4dabf7, #9775fa, #e599f7) left / 84px 100%; }      /* a rainbow (spatial), uncovered as the file goes on */
+  .jb-cell.full::after { content: "✓"; position: relative; color: #06150e; }
+  .jb-cell.none { background: none; color: var(--muted); }
+  .jb-cell.full.k-store::before { content: ""; position: absolute; inset: 0; z-index: 1;      /* the finished rainbows sparkle: a soft glint passes over, with a few twinkles */
+    background: radial-gradient(circle at 18% 35%, #fff 0 1px, transparent 2.5px), radial-gradient(circle at 71% 68%, #fff 0 1px, transparent 2.5px), radial-gradient(circle at 87% 28%, #fff 0 .8px, transparent 2px),
+      linear-gradient(105deg, transparent 40%, rgba(255,255,255,.75) 50%, transparent 60%) no-repeat; background-size: auto, auto, auto, 250% 100%; animation: jbsparkle 2.8s ease-in-out infinite; animation-delay: var(--d, 0s); }
+  .jb-cell.full.k-store::after { z-index: 2; }
+  .jb-paused .jb-cell.k-store::before { animation-play-state: paused; }
+  @keyframes jbsparkle { 0% { background-position: 0 0, 0 0, 0 0, 100% 0; opacity: .35; } 35% { opacity: 1; } 60%, 100% { background-position: 0 0, 0 0, 0 0, 0 0; opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { .jb-cell.k-store::before { animation: none !important; display: none; } }
+  @keyframes jbspin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .jb-disc, .jb-art *, .jb-step[data-s="on"] .jb-dot { animation: none !important; } }

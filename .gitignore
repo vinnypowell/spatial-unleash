@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+runtime/
+models/
+tts/
+whisper/
+*.lnk
+dist/

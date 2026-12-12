@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spatial UNLEASH</title>
+<style>
+  :root { color-scheme:dark; --bg:#0d0f14; --card:#161a23; --line:#272d3b; --text:#e8eaf0; --dim:#8d94a6; --accent:#1ea7ff; --ok:#4fd08a; --bad:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; height:100vh; overflow:hidden; display:flex; flex-direction:column; gap:12px; padding:16px; background:var(--bg); color:var(--text); font:14px "Segoe UI", sans-serif; user-select:none; }
+  .brand { display:flex; gap:14px; align-items:center; }
+  .tabs { margin-left:auto; display:flex; gap:4px; align-self:flex-start; }
+  .tabs button.on { border-color:var(--accent); color:var(--accent); }
+  .page { display:flex; flex-direction:column; gap:12px; flex:1; min-height:0; }
+  .page[hidden] { display:none; }
+  .page { overflow-y:auto; }
+  .page > * { flex-shrink:0; }
+  .page > #list, .page > #library { flex:0 0 auto; min-height:58px; max-height:45vh; }
+  body.playing .page > #list, body.playing .page > #library { max-height:24vh; }
+  body.playing #deck, body.playing #viz { flex:1 0 auto; }
+  body.playing #vizCanvas.nova { flex:1 0 330px; height:330px; }
+  #player { flex-shrink:0; }
+  #stop:not(:disabled) { border-color:#ff5a5a; color:#ff8080; font-weight:600; }
+  body.big #player { position:fixed; left:12px; right:12px; bottom:10px; z-index:41; }
+  #viz.big { padding-bottom:96px; }
+  .set { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; display:flex; flex-direction:column; gap:10px; }
+  .set h2 { margin:0; font-size:15px; font-weight:600; }
+  .set label.tick { color:var(--text); }
+  #deck { display:flex; flex-direction:column; gap:12px; }
+  #search { flex:1; min-width:160px; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; }
+  #library { flex:1; overflow:auto; background:var(--card); border:1px solid var(--line); border-radius:10px; min-height:100px; }
+  .group { padding:8px 12px 4px; color:var(--dim); font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.5px; }
+  .lib { display:grid; grid-template-columns:34px 1fr auto 60px; gap:10px; align-items:center; padding:7px 12px; border-bottom:1px solid var(--line); cursor:default; }
+  .lib .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lib .kind { color:var(--dim); font-size:12px; }
+  .lib.now { background:#132232; }
+  .lib.now .name { color:var(--accent); font-weight:600; }
+  .lib button { padding:2px 8px; color:var(--accent); }
+  #defFolder { color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:520px; }
+  h1 { margin:0; font-size:26px; font-weight:300; letter-spacing:4px; }
+  h1 span { font-weight:800; font-style:italic; letter-spacing:2px; padding-right:6px; background:linear-gradient(90deg,#ff2a2a,#ff8a00,#ffe000,#22d34a,#1ea7ff,#4a4dff,#b23cff); -webkit-background-clip:text; color:transparent; }
+  body.working .logo .wave { animation:ripple 1.2s ease-in-out infinite; }
+  body.working .logo .w2 { animation-delay:.2s; }
+  body.working .logo .w3 { animation-delay:.4s; }
+  @keyframes ripple { 0%,100% { opacity:.18; } 40% { opacity:1; } }
+  .sub { color:var(--dim); margin-top:2px; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  button { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 14px; cursor:pointer; font:inherit; }
+  button:hover:not(:disabled) { border-color:var(--accent); }
+  button:disabled, select:disabled { opacity:.45; cursor:default; }
+  button.go { background:var(--accent); border-color:var(--accent); color:#04121c; font-weight:600; padding:10px 22px; }
+  select { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 8px; font:inherit; }
+  label { color:var(--dim); display:flex; gap:6px; align-items:center; }
+  #list { flex:1; overflow:auto; background:var(--card); border:1px solid var(--line); border-radius:10px; min-height:80px; }
+  #viz { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 10px; display:flex; flex-direction:column; gap:8px; }
+  #viz[hidden] { display:none; }
+  #vizCanvas { width:100%; height:150px; display:block; }
+  #vizCanvas.tall { height:260px; }
+  #vizCanvas.nova { height:340px; border-radius:8px; cursor:pointer; }
+  #viz.big { position:fixed; inset:0; z-index:40; border:0; border-radius:0; background:#05060d; }
+  #viz.big #vizCanvas { flex:1; height:auto; min-height:0; }
+  #lyrics { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 12px; text-align:center; user-select:text; }
+  #lyrics[hidden], #lyrTimed[hidden], #lyrPlain[hidden] { display:none; }
+  #lyrPrev, #lyrNext { color:var(--dim); font-size:13px; min-height:18px; }
+  #lyrNow { font-size:20px; font-weight:600; min-height:28px; background:linear-gradient(90deg,#ff5a5a,#ffb01e,#ffe000,#3be87a,#3bb8ff,#8a6bff,#d35cff); -webkit-background-clip:text; color:transparent; }
+  #lyrPlain { max-height:96px; overflow:auto; white-space:pre-wrap; font-size:13px; }
+  #lyrics .row { justify-content:center; margin-top:4px; }
+  #lyrics button { padding:2px 10px; font-size:12px; }
+  #lyrFind[hidden] { display:none; }
+  #lyrFind input { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:4px 8px; font:inherit; width:220px; }
+  .track { display:grid; grid-template-columns:34px 1fr 60px 34px; gap:10px; align-items:center; padding:8px 12px; border-bottom:1px solid var(--line); }
+  .track .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .track .note { color:var(--dim); font-size:12px; }
+  .track.done .note { color:var(--ok); }
+  .track.failed .note { color:var(--bad); }
+  .track.skipped .name { color:var(--dim); }
+  .track.working { background:#132232; }
+  .track button { padding:2px 8px; }
+  .time { color:var(--dim); text-align:right; }
+  #player { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  #device { min-width:220px; }
+  #now { color:var(--dim); flex:1; min-width:180px; }
+  #now.bad { color:var(--bad); }
+  input[type=range] { accent-color:var(--accent); width:110px; }
+  .track .play { color:var(--accent); }
+  #empty { color:var(--dim); text-align:center; padding:40px 20px; }
+  #bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; }
+  #fill { height:100%; width:0; background:var(--accent); transition:width .4s; }
+  #status { min-height:20px; color:var(--dim); }
+  #folder { color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:520px; }
+  .hint { color:var(--dim); font-size:12px; min-height:16px; }
+</style>
+<link rel="stylesheet" href="job.css">
+</head>
+<body>
+  <div class="brand">
+    <!--logo--><svg class="logo" width="64" height="64" viewBox="14 14 172 172"><defs><linearGradient id="su" gradientUnits="userSpaceOnUse" x1="50" y1="155" x2="165" y2="40"><stop offset="0.000" stop-color="#ff2a2a"/><stop offset="0.167" stop-color="#ff8a00"/><stop offset="0.333" stop-color="#ffe000"/><stop offset="0.500" stop-color="#22d34a"/><stop offset="0.667" stop-color="#1ea7ff"/><stop offset="0.833" stop-color="#4a4dff"/><stop offset="1.000" stop-color="#b23cff"/></linearGradient></defs><path d="M106.83 103.98A34 34 0 0 1 106.87 104.03" fill="none" stroke="#ff1414" stroke-width="14" stroke-linecap="round"/><path d="M95.97 93.13A34 34 0 0 1 96.02 93.17" fill="none" stroke="#c214ff" stroke-width="14" stroke-linecap="round"/><path d="M106.83 103.98A34 34 0 0 1 107.96 105.93" fill="none" stroke="#ff1414" stroke-width="14" stroke-linecap="butt"/><path d="M107.74 105.52A34 34 0 0 1 108.76 107.52" fill="none" stroke="#ff1e14" stroke-width="14" stroke-linecap="butt"/><path d="M108.56 107.10A34 34 0 0 1 109.48 109.15" fill="none" stroke="#ff2814" stroke-width="14" stroke-linecap="butt"/><path d="M109.30 108.72A34 34 0 0 1 110.11 110.82" fill="none" stroke="#ff3214" stroke-width="14" stroke-linecap="butt"/><path d="M109.95 110.37A34 34 0 0 1 110.65 112.51" fill="none" stroke="#ff3c14" stroke-width="14" stroke-linecap="butt"/><path d="M110.51 112.06A34 34 0 0 1 111.10 114.24" fill="none" stroke="#ff4614" stroke-width="14" stroke-linecap="butt"/><path d="M110.99 113.77A34 34 0 0 1 111.46 115.98" fill="none" stroke="#ff5014" stroke-width="14" stroke-linecap="butt"/><path d="M111.38 115.51A34 34 0 0 1 111.73 117.74" fill="none" stroke="#ff5a14" stroke-width="14" stroke-linecap="butt"/><path d="M111.67 117.27A34 34 0 0 1 111.91 119.51" fill="none" stroke="#ff6414" stroke-width="14" stroke-linecap="butt"/><path d="M111.87 119.04A34 34 0 0 1 111.99 121.29" fill="none" stroke="#ff6e14" stroke-width="14" stroke-linecap="butt"/><path d="M111.98 120.81A34 34 0 0 1 111.98 123.07" fill="none" stroke="#ff7814" stroke-width="14" stroke-linecap="butt"/><path d="M111.99 122.59A34 34 0 0 1 111.88 124.85" fill="none" stroke="#ff8214" stroke-width="14" stroke-linecap="butt"/><path d="M111.92 124.37A34 34 0 0 1 111.69 126.61" fill="none" stroke="#ff8c14" stroke-width="14" stroke-linecap="butt"/><path d="M111.75 126.14A34 34 0 0 1 111.40 128.37" fill="none" stroke="#ff9614" stroke-width="14" stroke-linecap="butt"/><path d="M111.48 127.90A34 34 0 0 1 111.02 130.11" fill="none" stroke="#ffa014" stroke-width="14" stroke-linecap="butt"/><path d="M111.13 129.65A34 34 0 0 1 110.55 131.83" fill="none" stroke="#ffaa14" stroke-width="14" stroke-linecap="butt"/><path d="M110.68 131.37A34 34 0 0 1 109.99 133.52" fill="none" stroke="#ffb414" stroke-width="14" stroke-linecap="butt"/><path d="M110.15 133.07A34 34 0 0 1 109.34 135.18" fill="none" stroke="#ffbe14" stroke-width="14" stroke-linecap="butt"/><path d="M109.52 134.74A34 34 0 0 1 108.61 136.80" fill="none" stroke="#ffc814" stroke-width="14" stroke-linecap="butt"/><path d="M108.81 136.37A34 34 0 0 1 107.79 138.38" fill="none" stroke="#ffd214" stroke-width="14" stroke-linecap="butt"/><path d="M108.02 137.96A34 34 0 0 1 106.90 139.92" fill="none" stroke="#ffdc14" stroke-width="14" stroke-linecap="butt"/><path d="M107.14 139.51A34 34 0 0 1 105.92 141.40" fill="none" stroke="#ffe614" stroke-width="14" stroke-linecap="butt"/><path d="M106.19 141.01A34 34 0 0 1 104.87 142.84" fill="none" stroke="#fff014" stroke-width="14" stroke-linecap="butt"/><path d="M105.15 142.46A34 34 0 0 1 103.74 144.22" fill="none" stroke="#fffa14" stroke-width="14" stroke-linecap="butt"/><path d="M104.05 143.85A34 34 0 0 1 102.54 145.53" fill="none" stroke="#f9ff14" stroke-width="14" stroke-linecap="butt"/><path d="M102.87 145.19A34 34 0 0 1 101.27 146.78" fill="none" stroke="#efff14" stroke-width="14" stroke-linecap="butt"/><path d="M101.62 146.46A34 34 0 0 1 99.95 147.97" fill="none" stroke="#e5ff14" stroke-width="14" stroke-linecap="butt"/><path d="M100.31 147.66A34 34 0 0 1 98.56 149.08" fill="none" stroke="#dbff14" stroke-width="14" stroke-linecap="butt"/><path d="M98.93 148.79A34 34 0 0 1 97.11 150.12" fill="none" stroke="#d1ff14" stroke-width="14" stroke-linecap="butt"/><path d="M97.50 149.85A34 34 0 0 1 95.61 151.08" fill="none" stroke="#c7ff14" stroke-width="14" stroke-linecap="butt"/><path d="M96.02 150.83A34 34 0 0 1 94.07 151.96" fill="none" stroke="#bdff14" stroke-width="14" stroke-linecap="butt"/><path d="M94.48 151.74A34 34 0 0 1 92.48 152.76" fill="none" stroke="#b3ff14" stroke-width="14" stroke-linecap="butt"/><path d="M92.90 152.56A34 34 0 0 1 90.85 153.48" fill="none" stroke="#a9ff14" stroke-width="14" stroke-linecap="butt"/><path d="M91.28 153.30A34 34 0 0 1 89.18 154.11" fill="none" stroke="#9fff14" stroke-width="14" stroke-linecap="butt"/><path d="M89.63 153.95A34 34 0 0 1 87.49 154.65" fill="none" stroke="#96ff14" stroke-width="14" stroke-linecap="butt"/><path d="M87.94 154.51A34 34 0 0 1 85.76 155.10" fill="none" stroke="#8cff14" stroke-width="14" stroke-linecap="butt"/><path d="M86.23 154.99A34 34 0 0 1 84.02 155.46" fill="none" stroke="#82ff14" stroke-width="14" stroke-linecap="butt"/><path d="M84.49 155.38A34 34 0 0 1 82.26 155.73" fill="none" stroke="#78ff14" stroke-width="14" stroke-linecap="butt"/><path d="M82.73 155.67A34 34 0 0 1 80.49 155.91" fill="none" stroke="#6eff14" stroke-width="14" stroke-linecap="butt"/><path d="M80.96 155.87A34 34 0 0 1 78.71 155.99" fill="none" stroke="#64ff14" stroke-width="14" stroke-linecap="butt"/><path d="M79.19 155.98A34 34 0 0 1 76.93 155.98" fill="none" stroke="#5aff14" stroke-width="14" stroke-linecap="butt"/><path d="M77.41 155.99A34 34 0 0 1 75.15 155.88" fill="none" stroke="#50ff14" stroke-width="14" stroke-linecap="butt"/><path d="M75.63 155.92A34 34 0 0 1 73.39 155.69" fill="none" stroke="#46ff14" stroke-width="14" stroke-linecap="butt"/><path d="M73.86 155.75A34 34 0 0 1 71.63 155.40" fill="none" stroke="#3cff14" stroke-width="14" stroke-linecap="butt"/><path d="M72.10 155.48A34 34 0 0 1 69.89 155.02" fill="none" stroke="#32ff14" stroke-width="14" stroke-linecap="butt"/><path d="M70.35 155.13A34 34 0 0 1 68.17 154.55" fill="none" stroke="#28ff14" stroke-width="14" stroke-linecap="butt"/><path d="M68.63 154.68A34 34 0 0 1 66.48 153.99" fill="none" stroke="#1eff14" stroke-width="14" stroke-linecap="butt"/><path d="M66.93 154.15A34 34 0 0 1 64.82 153.34" fill="none" stroke="#14ff14" stroke-width="14" stroke-linecap="butt"/><path d="M65.26 153.52A34 34 0 0 1 63.20 152.61" fill="none" stroke="#14ff1e" stroke-width="14" stroke-linecap="butt"/><path d="M63.63 152.81A34 34 0 0 1 61.62 151.79" fill="none" stroke="#14ff28" stroke-width="14" stroke-linecap="butt"/><path d="M62.04 152.02A34 34 0 0 1 60.08 150.90" fill="none" stroke="#14ff32" stroke-width="14" stroke-linecap="butt"/><path d="M60.49 151.14A34 34 0 0 1 58.60 149.92" fill="none" stroke="#14ff3c" stroke-width="14" stroke-linecap="butt"/><path d="M58.99 150.19A34 34 0 0 1 57.16 148.87" fill="none" stroke="#14ff46" stroke-width="14" stroke-linecap="butt"/><path d="M57.54 149.15A34 34 0 0 1 55.78 147.74" fill="none" stroke="#14ff50" stroke-width="14" stroke-linecap="butt"/><path d="M56.15 148.05A34 34 0 0 1 54.47 146.54" fill="none" stroke="#14ff5a" stroke-width="14" stroke-linecap="butt"/><path d="M54.81 146.87A34 34 0 0 1 53.22 145.27" fill="none" stroke="#14ff64" stroke-width="14" stroke-linecap="butt"/><path d="M53.54 145.62A34 34 0 0 1 52.03 143.95" fill="none" stroke="#14ff6e" stroke-width="14" stroke-linecap="butt"/><path d="M52.34 144.31A34 34 0 0 1 50.92 142.56" fill="none" stroke="#14ff78" stroke-width="14" stroke-linecap="butt"/><path d="M51.21 142.93A34 34 0 0 1 49.88 141.11" fill="none" stroke="#14ff82" stroke-width="14" stroke-linecap="butt"/><path d="M50.15 141.50A34 34 0 0 1 48.92 139.61" fill="none" stroke="#14ff8c" stroke-width="14" stroke-linecap="butt"/><path d="M49.17 140.02A34 34 0 0 1 48.04 138.07" fill="none" stroke="#14ff96" stroke-width="14" stroke-linecap="butt"/><path d="M48.26 138.48A34 34 0 0 1 47.24 136.48" fill="none" stroke="#14ffa0" stroke-width="14" stroke-linecap="butt"/><path d="M47.44 136.90A34 34 0 0 1 46.52 134.85" fill="none" stroke="#14ffaa" stroke-width="14" stroke-linecap="butt"/><path d="M46.70 135.28A34 34 0 0 1 45.89 133.18" fill="none" stroke="#14ffb4" stroke-width="14" stroke-linecap="butt"/><path d="M46.05 133.63A34 34 0 0 1 45.35 131.49" fill="none" stroke="#14ffbe" stroke-width="14" stroke-linecap="butt"/><path d="M45.49 131.94A34 34 0 0 1 44.90 129.76" fill="none" stroke="#14ffc8" stroke-width="14" stroke-linecap="butt"/><path d="M45.01 130.23A34 34 0 0 1 44.54 128.02" fill="none" stroke="#14ffd2" stroke-width="14" stroke-linecap="butt"/><path d="M44.62 128.49A34 34 0 0 1 44.27 126.26" fill="none" stroke="#14ffdc" stroke-width="14" stroke-linecap="butt"/><path d="M44.33 126.73A34 34 0 0 1 44.09 124.49" fill="none" stroke="#14ffe6" stroke-width="14" stroke-linecap="butt"/><path d="M44.13 124.96A34 34 0 0 1 44.01 122.71" fill="none" stroke="#14fff0" stroke-width="14" stroke-linecap="butt"/><path d="M44.02 123.19A34 34 0 0 1 44.02 120.93" fill="none" stroke="#14fffa" stroke-width="14" stroke-linecap="butt"/><path d="M44.01 121.41A34 34 0 0 1 44.12 119.15" fill="none" stroke="#14f9ff" stroke-width="14" stroke-linecap="butt"/><path d="M44.08 119.63A34 34 0 0 1 44.31 117.39" fill="none" stroke="#14efff" stroke-width="14" stroke-linecap="butt"/><path d="M44.25 117.86A34 34 0 0 1 44.60 115.63" fill="none" stroke="#14e5ff" stroke-width="14" stroke-linecap="butt"/><path d="M44.52 116.10A34 34 0 0 1 44.98 113.89" fill="none" stroke="#14dbff" stroke-width="14" stroke-linecap="butt"/><path d="M44.87 114.35A34 34 0 0 1 45.45 112.17" fill="none" stroke="#14d1ff" stroke-width="14" stroke-linecap="butt"/><path d="M45.32 112.63A34 34 0 0 1 46.01 110.48" fill="none" stroke="#14c7ff" stroke-width="14" stroke-linecap="butt"/><path d="M45.85 110.93A34 34 0 0 1 46.66 108.82" fill="none" stroke="#14bdff" stroke-width="14" stroke-linecap="butt"/><path d="M46.48 109.26A34 34 0 0 1 47.39 107.20" fill="none" stroke="#14b3ff" stroke-width="14" stroke-linecap="butt"/><path d="M47.19 107.63A34 34 0 0 1 48.21 105.62" fill="none" stroke="#14a9ff" stroke-width="14" stroke-linecap="butt"/><path d="M47.98 106.04A34 34 0 0 1 49.10 104.08" fill="none" stroke="#149fff" stroke-width="14" stroke-linecap="butt"/><path d="M48.86 104.49A34 34 0 0 1 50.08 102.60" fill="none" stroke="#1495ff" stroke-width="14" stroke-linecap="butt"/><path d="M49.81 102.99A34 34 0 0 1 51.13 101.16" fill="none" stroke="#148bff" stroke-width="14" stroke-linecap="butt"/><path d="M50.85 101.54A34 34 0 0 1 52.26 99.78" fill="none" stroke="#1481ff" stroke-width="14" stroke-linecap="butt"/><path d="M51.95 100.15A34 34 0 0 1 53.46 98.47" fill="none" stroke="#1477ff" stroke-width="14" stroke-linecap="butt"/><path d="M53.13 98.81A34 34 0 0 1 54.73 97.22" fill="none" stroke="#146dff" stroke-width="14" stroke-linecap="butt"/><path d="M54.38 97.54A34 34 0 0 1 56.05 96.03" fill="none" stroke="#1463ff" stroke-width="14" stroke-linecap="butt"/><path d="M55.69 96.34A34 34 0 0 1 57.44 94.92" fill="none" stroke="#1459ff" stroke-width="14" stroke-linecap="butt"/><path d="M57.07 95.21A34 34 0 0 1 58.89 93.88" fill="none" stroke="#144fff" stroke-width="14" stroke-linecap="butt"/><path d="M58.50 94.15A34 34 0 0 1 60.39 92.92" fill="none" stroke="#1445ff" stroke-width="14" stroke-linecap="butt"/><path d="M59.98 93.17A34 34 0 0 1 61.93 92.04" fill="none" stroke="#143bff" stroke-width="14" stroke-linecap="butt"/><path d="M61.52 92.26A34 34 0 0 1 63.52 91.24" fill="none" stroke="#1431ff" stroke-width="14" stroke-linecap="butt"/><path d="M63.10 91.44A34 34 0 0 1 65.15 90.52" fill="none" stroke="#1427ff" stroke-width="14" stroke-linecap="butt"/><path d="M64.72 90.70A34 34 0 0 1 66.82 89.89" fill="none" stroke="#141dff" stroke-width="14" stroke-linecap="butt"/><path d="M66.37 90.05A34 34 0 0 1 68.51 89.35" fill="none" stroke="#1414ff" stroke-width="14" stroke-linecap="butt"/><path d="M68.06 89.49A34 34 0 0 1 70.24 88.90" fill="none" stroke="#1e14ff" stroke-width="14" stroke-linecap="butt"/><path d="M69.77 89.01A34 34 0 0 1 71.98 88.54" fill="none" stroke="#2814ff" stroke-width="14" stroke-linecap="butt"/><path d="M71.51 88.62A34 34 0 0 1 73.74 88.27" fill="none" stroke="#3214ff" stroke-width="14" stroke-linecap="butt"/><path d="M73.27 88.33A34 34 0 0 1 75.51 88.09" fill="none" stroke="#3c14ff" stroke-width="14" stroke-linecap="butt"/><path d="M75.04 88.13A34 34 0 0 1 77.29 88.01" fill="none" stroke="#4614ff" stroke-width="14" stroke-linecap="butt"/><path d="M76.81 88.02A34 34 0 0 1 79.07 88.02" fill="none" stroke="#5014ff" stroke-width="14" stroke-linecap="butt"/><path d="M78.59 88.01A34 34 0 0 1 80.85 88.12" fill="none" stroke="#5a14ff" stroke-width="14" stroke-linecap="butt"/><path d="M80.37 88.08A34 34 0 0 1 82.61 88.31" fill="none" stroke="#6414ff" stroke-width="14" stroke-linecap="butt"/><path d="M82.14 88.25A34 34 0 0 1 84.37 88.60" fill="none" stroke="#6e14ff" stroke-width="14" stroke-linecap="butt"/><path d="M83.90 88.52A34 34 0 0 1 86.11 88.98" fill="none" stroke="#7814ff" stroke-width="14" stroke-linecap="butt"/><path d="M85.65 88.87A34 34 0 0 1 87.83 89.45" fill="none" stroke="#8214ff" stroke-width="14" stroke-linecap="butt"/><path d="M87.37 89.32A34 34 0 0 1 89.52 90.01" fill="none" stroke="#8c14ff" stroke-width="14" stroke-linecap="butt"/><path d="M89.07 89.85A34 34 0 0 1 91.18 90.66" fill="none" stroke="#9614ff" stroke-width="14" stroke-linecap="butt"/><path d="M90.74 90.48A34 34 0 0 1 92.80 91.39" fill="none" stroke="#a014ff" stroke-width="14" stroke-linecap="butt"/><path d="M92.37 91.19A34 34 0 0 1 94.38 92.21" fill="none" stroke="#aa14ff" stroke-width="14" stroke-linecap="butt"/><path d="M93.96 91.98A34 34 0 0 1 95.92 93.10" fill="none" stroke="#b414ff" stroke-width="14" stroke-linecap="butt"/><path d="M95.51 92.86A34 34 0 0 1 96.02 93.17" fill="none" stroke="#be14ff" stroke-width="14" stroke-linecap="butt"/><path d="M91.31 68.63A55 55 0 0 1 131.37 108.69" fill="none" stroke="url(#su)" stroke-width="12" stroke-linecap="round" class="wave w1"/><path d="M96.39 48.26A76 76 0 0 1 151.74 103.61" fill="none" stroke="url(#su)" stroke-width="11" stroke-linecap="round" class="wave w2"/><path d="M101.47 27.88A97 97 0 0 1 172.12 98.53" fill="none" stroke="url(#su)" stroke-width="10" stroke-linecap="round" class="wave w3"/><circle cx="78" cy="122" r="11" fill="#fff"/></svg><!--/logo-->
+    <div>
+      <h1>SPATIAL <span>UNLEASH</span></h1>
+      <div class="sub">Surround sound from your stereo tracks. Your originals are never changed.</div>
+    </div>
+    <div class="tabs">
+      <button id="tabMain" class="on">Create</button>
+      <button id="tabPlayer">Player</button>
+      <button id="tabSettings">Settings</button>
+    </div>
+  </div>
+
+  <div class="page" id="pageMain">
+  <div class="row">
+    <button id="addFiles">Add tracks…</button>
+    <button id="addFolder">Add folder…</button>
+    <button id="clear">Clear list</button>
+  </div>
+
+  <div id="list"></div>
+
+  <div id="deck">
+  <div id="viz" hidden>
+    <canvas id="vizCanvas"></canvas>
+    <div class="row">
+      <label>Display <select id="vizStyle"></select></label>
+      <label>Colour <select id="vizColor"></select></label>
+      <label>Sensitivity <input type="range" id="vizGain" min="50" max="200"></label>
+      <label><input type="checkbox" id="vizPeaks"> Peak marks</label>
+      <button id="vizBig">Full screen</button>
+    </div>
+  </div>
+
+  <div id="lyrics" hidden>
+    <div id="lyrTimed"><div id="lyrPrev"></div><div id="lyrNow"></div><div id="lyrNext"></div></div>
+    <div id="lyrPlain" hidden></div>
+    <div class="row"><span class="hint" id="lyrNote"></span><button id="lyrEarlier" title="Show the words sooner">Earlier</button><button id="lyrLater" title="Show the words later">Later</button><button id="lyrSearch">Search…</button><button id="lyrListen" title="Write the lyrics by listening to the track">Listen</button><button id="lyrOther">Another version</button><button id="lyrRemove">Remove</button></div>
+    <div class="row" id="lyrFind" hidden><input id="lyrTitle" placeholder="Title"><input id="lyrArtist" placeholder="Artist"><button id="lyrGo">Find</button><button id="lyrShut">Close</button></div>
+  </div>
+
+  </div>
+
+  <div class="row" id="choices">
+    <label>Surround <select id="mode"><option value="5.1">5.1</option><option value="7.1">7.1</option></select></label>
+    <label>Method <select id="method"><option value="smart">Smart (separates the parts)</option><option value="standard">Standard (quick)</option></select></label>
+    <label>Save as <select id="format"><option value="flac">FLAC (lossless)</option><option value="eac3">Dolby Digital Plus (.mp4)</option></select></label>
+  </div>
+  <div class="hint" id="hint"></div>
+
+  <div class="row">
+    <label>Save into</label><span id="folder"></span>
+    <button id="choose">Change…</button>
+    <button id="open">Open folder</button>
+  </div>
+
+  <div id="bar"><div id="fill"></div></div>
+  <div class="row" style="justify-content:space-between">
+    <div id="status"></div>
+    <div class="row">
+      <button id="cancel" hidden>Stop</button>
+      <button id="create" class="go">Create surround</button>
+    </div>
+  </div>
+  </div>
+
+  <div class="page" id="pagePlayer" hidden>
+    <div class="row">
+      <input id="search" type="search" placeholder="Search your surround tracks">
+      <button id="openFiles">Open files…</button>
+      <button id="rescan">Refresh</button>
+    </div>
+    <div id="library"></div>
+  </div>
+
+  <div class="page" id="pageSettings" hidden>
+    <div class="set">
+      <h2>Saving</h2>
+      <div class="row"><label>Default folder</label><span id="defFolder"></span><button id="defChoose">Change…</button></div>
+      <div class="hint">Used every time the app starts. “Change…” on the Surround tab is for that session only.</div>
+    </div>
+    <div class="set">
+      <h2>Voice prompts</h2>
+      <div class="row">
+        <label>Spoken <select id="voiceLevel"><option value="all">Everything</option><option value="problems">Problems only</option><option value="off">Off</option></select></label>
+        <label>Speaker <select id="voiceName"></select></label>
+        <button id="voiceTest">Play message</button>
+      </div>
+    </div>
+    <div class="set">
+      <h2>Display and devices</h2>
+      <label class="tick"><input type="checkbox" id="tvPicture"> On the TV: show the Supernova visualiser</label>
+      <label class="tick"><input type="checkbox" id="tvLyrics"> On the TV: show the lyrics</label>
+      <label class="tick"><input type="checkbox" id="lyricsOn"> Find and show lyrics (sends the title and artist to online lyric services)</label>
+      <label class="tick"><input type="checkbox" id="showViz"> Show visualisers while something is playing</label>
+      <label class="tick"><input type="checkbox" id="autoFind"> Look for TVs and Sonos rooms when the app starts</label>
+      <div class="row"><label>Volume slider while casting to a TV <select id="soundbar"><option value="">The TV’s own volume</option></select></label></div>
+      <div class="hint">Choose the Sonos room that is the soundbar behind your TV (for example “TV”) and the slider changes that soundbar directly, which answers at once.</div>
+    </div>
+  </div>
+
+  <div class="row" id="player">
+    <label>Play on <select id="device"></select></label>
+    <button id="prev" disabled title="Previous track">⏮</button>
+    <button id="next" disabled title="Next track">⏭</button>
+    <button id="find" title="Look for TVs and Sonos rooms again">Find</button>
+    <button id="pause" disabled>Pause</button>
+    <button id="stop" disabled>■ Stop</button>
+    <label>Volume <input type="range" id="vol" min="0" max="100" disabled></label>
+    <div id="now"></div>
+  </div>
+
+  <div id="job" hidden>
+    <div id="jobGrip"><span id="jobTitle"></span></div>
+    <div class="jb-head">
+      <div class="jb-ring" id="jobRing"><div class="jb-art" id="jobArt"></div></div>
+      <div><div class="jb-pct" id="jobPct"></div><div class="jb-left" id="jobLeft"></div><div class="meta" id="jobWhen"></div><div class="meta" id="jobName"></div></div>
+    </div>
+    <ol class="jb-steps" id="jobSteps"></ol>
+    <div class="jb-tracks" id="jobTracks"></div>
+    <div class="row">
+      <button id="jobStop">Stop</button>
+      <button id="jobHide">Hide</button>
+      <button id="jobOpen">Open folder</button>
+      <button id="jobClose">Close</button>
+    </div>
+  </div>
+
+<script src="job.js"></script>
+<script src="viz.js"></script>
+<script src="lyrics.js"></script>
+<script src="nova.js"></script>
+<script src="tvpicture.js"></script>
+<script src="voice.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let api, smartReady = true, timer = null, format = 'flac', mode = '5.1';
+
+const time = s => s ? Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') : '';
+
+function render(state) {
+  voiceProgress(state);
+  jobUpdate(state);
+  const list = $('list'), p = state.progress, top = list.scrollTop;
+  list.textContent = '';
+  if (!state.tracks.length) {
+    const e = document.createElement('div');
+    e.id = 'empty';
+    e.textContent = 'Add stereo tracks or a folder, or drop them here.';
+    list.appendChild(e);
+  }
+  for (const t of state.tracks) {
+    const row = document.createElement('div');
+    row.className = 'track ' + t.state;
+    const left = document.createElement('div');
+    left.style.minWidth = 0;
+    const name = document.createElement('div');
+    name.className = 'name'; name.textContent = t.name; name.title = t.path;
+    const note = document.createElement('div');
+    note.className = 'note'; note.textContent = t.note; note.title = t.out;
+    left.append(name, note);
+    const len = document.createElement('div');
+    len.className = 'time'; len.textContent = time(t.seconds);
+    const x = document.createElement('button');
+    x.textContent = '✕'; x.title = 'Take off the list'; x.disabled = p.running;
+    x.onclick = async () => render(await api.remove(t.id));
+    const play = document.createElement('button');
+    play.className = 'play'; play.textContent = '▶'; play.title = 'Play on the device chosen below';
+    const playable = t.out || t.channels === 6 || t.channels === 8;
+    play.style.visibility = playable ? 'visible' : 'hidden';
+    play.onclick = () => playTrack(t.id);
+    row.dataset.play = playable ? t.id : '';
+    row.append(play, left, len, x);
+    list.appendChild(row);
+  }
+  list.scrollTop = top;
+  document.body.classList.toggle('working', p.running);
+  const waiting = state.tracks.filter(t => t.ok && t.state !== 'done').length;
+  for (const id of ['addFiles', 'addFolder', 'clear', 'choose', 'method', 'format']) $(id).disabled = p.running;
+  $('mode').disabled = p.running || format === 'eac3';
+  $('create').disabled = p.running || !waiting;
+  $('cancel').hidden = !p.running;
+  $('fill').style.width = p.running ? (100 * (p.index - 1 + p.fraction) / p.count) + '%' : (p.summary ? '100%' : '0');
+  $('status').textContent = p.running ? `Track ${p.index} of ${p.count}: ${p.step}…` : p.summary;
+  if (p.running && !timer) timer = setInterval(refresh, 500);
+  if (!p.running && timer) { clearInterval(timer); timer = null; }
+}
+
+async function refresh() { render(await api.state()); }
+
+let wanted = 'pc', devKeys = '', paused = false, ticking = false, pcVolume = 70, local = null, remoteKey = '', lastError = '';
+
+let soundbar = '', volNext = null, volBusy = false;
+
+async function sendVolume(key, value) {                          // one at a time; while dragging, only the latest position is sent next
+  volNext = [key, value];
+  if (volBusy) return;
+  volBusy = true;
+  try { while (volNext) { const [k, v] = volNext; volNext = null; await api.set_volume(k, v); await new Promise(ok => setTimeout(ok, 60)); } } finally { volBusy = false; }
+}
+
+async function showVolume() {
+  if ($('device').value === 'pc') { $('vol').disabled = false; $('vol').value = pcVolume; return; }
+  const v = $('device').value ? await api.volume($('device').value) : null;
+  $('vol').disabled = v === null;
+  if (v !== null) $('vol').value = v;
+}
+
+function monStop() { queueAt = -1; tvJob = null; lyrClear(); novaBig(false); mon.pause(); mon.removeAttribute('src'); mon.load(); monitor.data = null; local = null; remoteKey = ''; vizSync(); }
+
+async function monLoad(queue, audible) {
+  const r = await api.monitor(queue);
+  if (r.error) { say('That track could not be played.', { problem: true }); $('now').textContent = r.error; return null; }
+  vizInit();
+  monitor.data = r; monitor.serial++;
+  if (monitor.out) monitor.out.gain.value = audible ? pcVolume / 100 : 0;
+  mon.src = r.url;
+  viz.clear = true;
+  queueAt = -1;
+  return r;
+}
+
+let tvPicture = true, tvLyrics = true, lib = [], nowRef = null, lastSeconds = 0, stepping = false;
+
+const libShown = () => { const q = $('search').value.trim().toLowerCase(); return lib.filter(t => !q || (t.group + ' ' + t.name).toLowerCase().includes(q)); };
+
+function renderLibrary() {
+  const box = $('library'), top = box.scrollTop, shown = libShown();
+  const newest = lib.reduce((a, t) => !a || t.made > a.made ? t : a, null);
+  box.textContent = '';
+  if (!shown.length) { const e = document.createElement('div'); e.id = 'empty'; e.textContent = lib.length ? 'Nothing matches that.' : 'Surround tracks you create will appear here. “Open files…” adds others.'; box.appendChild(e); }
+  let group = null;
+  for (const t of shown) {
+    if (t.group !== group) { group = t.group; if (group) { const h = document.createElement('div'); h.className = 'group'; h.textContent = group; box.appendChild(h); } }
+    const row = document.createElement('div'), play = document.createElement('button'), name = document.createElement('div'), kind = document.createElement('div'), len = document.createElement('div');
+    row.className = 'lib' + (t.path === nowRef && (local || remoteKey) ? ' now' : '');
+    play.textContent = '▶'; play.title = 'Play'; play.onclick = () => playTrack(t.path);
+    row.ondblclick = () => playTrack(t.path);
+    name.className = 'name'; name.textContent = t.name; name.title = t.path;
+    kind.className = 'kind'; kind.textContent = (t === newest ? 'Latest · ' : '') + (t.channels === 8 ? '7.1' : '5.1') + ' ' + t.format;
+    len.className = 'time'; len.textContent = time(t.seconds);
+    row.append(play, name, kind, len);
+    box.appendChild(row);
+  }
+  box.scrollTop = top;
+}
+
+async function loadLibrary() {
+  if (!lib.length) $('library').textContent = 'Looking for your surround tracks…';
+  lib = await api.library();
+  renderLibrary();
+}
+
+const listOf = ref => typeof ref === 'string' ? libShown().map(t => t.path) : [...document.querySelectorAll('.track')].map(r => +r.dataset.play).filter(Boolean);
+const queueFrom = ref => { const l = listOf(ref), i = l.indexOf(ref); return i < 0 ? [ref] : l.slice(i, i + 20); };      // the list from the track pressed
+let queueAt = -1;
+
+function trackAt() {                                            // which track of the joined list is at the player's position
+  const t = (monitor.data && monitor.data.tracks) || [];
+  let i = 0;
+  while (i + 1 < t.length && t[i + 1].start <= mon.currentTime + 0.05) i++;
+  return i;
+}
+
+function follow() {                                             // a new track of the list has begun: light it and get its words
+  if (!monitor.data || !monitor.data.tracks) return;
+  const i = trackAt();
+  if (i === queueAt) return;
+  queueAt = i;
+  const t = monitor.data.tracks[i];
+  nowRef = t.ref; lyr.base = t.start;
+  if (local) local.title = t.title;
+  lyrLoad(t.ref);
+  renderLibrary();
+}
+
+async function step(by) {                                       // the track before or after the one that is playing
+  if (stepping || nowRef === null) return;
+  if (local && monitor.data) {                                  // on this PC the list is one piece: just go to that point in it
+    const t = monitor.data.tracks[trackAt() + by];
+    if (t) { mon.currentTime = t.start + 0.01; follow(); playerTick(); return; }      // the status line at once
+  }
+  const l = listOf(nowRef), i = l.indexOf(nowRef);
+  if (i < 0 || l[i + by] === undefined) return;
+  stepping = true;
+  try { await playTrack(l[i + by]); } finally { stepping = false; }
+}
+
+async function playTrack(id) {
+  const key = $('device').value, queue = queueFrom(id);
+  nowRef = id;
+  voiceStop();
+  if (key === 'pc') {
+    if (remoteKey) await api.control('stop');
+    monStop();
+    const r = await monLoad(queue, true);
+    if (r) { local = { title: r.title }; follow(); await mon.play(); }
+  } else if (key.startsWith('tv:')) {
+    monStop();
+    say('Getting it ready for the TV.');
+    const r = await monLoad(queue, false);
+    if (r) {
+      const job = await api.play_tv(queue, key);
+      if (job.error) { $('now').textContent = job.error; say('There was a problem playing that.', { problem: true }); }
+      else {
+        remoteKey = key; follow();
+        tvRender(job, r, tvPicture, async t => {
+          const song = await api.lyrics_song(t.ref), words = tvLyrics && lyr.on ? await api.lyrics(t.ref, false) : null;
+          return { lines: (words && words.lines) || [], offset: (words && words.offset) || 0, title: song.artist ? song.title + '  ·  ' + song.artist : song.title || t.title };
+        });
+      }
+    }
+  } else if (key) {
+    monStop();
+    say('Getting it ready for ' + $('device').selectedOptions[0].text.replace(/ \(.*\)/, '') + '.');
+    await api.play(queue, key);
+    if (await monLoad(queue, false)) { remoteKey = key; follow(); }
+  }
+  playerTick();
+  renderLibrary();
+}
+
+async function playerTick() {
+  if (ticking) return;
+  ticking = true;
+  try {
+    const p = await api.player_state(), sel = $('device');
+    const keys = 'pc|' + (p.devices.map(d => d.key + d.name).join('|') || (p.searching ? 'searching' : 'none'));
+    if (keys !== devKeys) {
+      devKeys = keys;
+      sel.textContent = '';
+      sel.add(new Option('This PC (stereo)', 'pc'));
+      for (const d of p.devices) sel.add(new Option(d.name + (d.kind === 'tv' ? ' (TV)' : d.surround ? ' (Sonos, surround)' : ' (Sonos, stereo)'), d.key));
+      if (p.devices.some(d => d.key === wanted)) sel.value = wanted;
+      const rooms = p.devices.filter(d => d.kind === 'sonos').map(d => d.name);
+      if (soundbar && !rooms.includes(soundbar)) rooms.push(soundbar);
+      $('soundbar').length = 1;
+      for (const n of rooms) $('soundbar').add(new Option(n + ' (Sonos)', n));
+      $('soundbar').value = soundbar;
+      showVolume();
+    }
+    if (p.error && p.error !== lastError) say('There was a problem playing that.', { problem: true });
+    lastError = p.error;
+    const on = local ? null : p.playing;
+    if (remoteKey) {                                              // the silent copy follows the TV or the room, so the displays move with it
+      if (on) {
+        const base = on.index !== null && on.index !== undefined && monitor.data.tracks[on.index] ? monitor.data.tracks[on.index].start : 0;      // a Sonos room counts from the start of its track
+        if (on.paused) mon.pause(); else { if (mon.paused) mon.play().catch(() => {}); if (Math.abs(mon.currentTime - base - on.seconds) > 2) mon.currentTime = base + on.seconds; }
+      } else if (p.busy) mon.pause();
+      else { monStop(); renderLibrary(); }                        // the end of the list (or stopped on the device)
+    }
+    if (local || remoteKey) follow();
+    $('pause').disabled = $('prev').disabled = $('next').disabled = !on && !local;
+    $('stop').disabled = !on && !local && !remoteKey && !p.busy;                   // Stop also works while a track is still being got ready
+    paused = local ? mon.paused : !!on && on.paused;
+    $('pause').textContent = paused ? 'Resume' : 'Pause';
+    $('now').className = p.error && !p.busy && !local ? 'bad' : '';
+    $('now').textContent = local ? `${paused ? 'Paused' : 'Playing'}: ${local.title} · this PC, stereo · ${time(mon.currentTime) || '0:00'}`
+      : p.busy || (on ? `${paused ? 'Paused' : 'Playing'}: ${(monitor.data && monitor.data.tracks && monitor.data.tracks[queueAt] || on).title} · ${on.sound} · ${time(on.seconds) || '0:00'}` : p.error);
+  } finally { ticking = false; }
+}
+
+function options() {
+  format = $('format').value;
+  $('mode').value = format === 'eac3' ? '5.1' : mode;
+  $('hint').textContent = !smartReady ? 'Smart is not available on this computer.'
+    : format === 'eac3' ? 'Dolby Digital Plus is 5.1 only. Choose FLAC for 7.1.' : '';
+}
+
+window.addEventListener('pywebviewready', async () => {
+  api = window.pywebview.api;
+  const s = await api.start();
+  const prefs = s.settings.prefs || {};
+  for (const [k, n] of VIZ_STYLES) $('vizStyle').add(new Option(n, k));
+  for (const [k, n] of VIZ_COLORS) $('vizColor').add(new Option(n, k));
+  Object.assign(vizSet, { style: prefs.vizStyle || 'nova', color: prefs.vizColor || 'rainbow', gain: (prefs.vizGain || 100) / 100, peaks: prefs.vizPeaks !== false });
+  if (!VIZ_STYLES.some(v => v[0] === vizSet.style)) vizSet.style = 'nova';          // a display that is no longer offered
+  $('vizStyle').value = vizSet.style; $('vizColor').value = vizSet.color; $('vizGain').value = vizSet.gain * 100; $('vizPeaks').checked = vizSet.peaks;
+  for (const id of ['vizStyle', 'vizColor', 'vizGain', 'vizPeaks']) $(id).oninput = () => {
+    Object.assign(vizSet, { style: $('vizStyle').value, color: $('vizColor').value, gain: $('vizGain').value / 100, peaks: $('vizPeaks').checked });
+    api.set_pref(id, id === 'vizPeaks' ? $(id).checked : id === 'vizGain' ? +$(id).value : $(id).value);
+    viz.clear = true; vizSync(); lyrShow();
+  };
+  voiceApi = api;
+  tvPicture = prefs.tvPicture !== false;
+  $('tvPicture').checked = tvPicture;
+  tvLyrics = prefs.tvLyrics !== false;
+  $('tvLyrics').checked = tvLyrics;
+  $('tvLyrics').onchange = () => { tvLyrics = $('tvLyrics').checked; api.set_pref('tvLyrics', tvLyrics); };
+  $('tvPicture').onchange = () => { tvPicture = $('tvPicture').checked; api.set_pref('tvPicture', tvPicture); };
+  lyrInit(prefs.lyricsOn !== false);
+  $('lyricsOn').checked = lyr.on;
+  $('lyricsOn').onchange = () => { lyr.on = $('lyricsOn').checked; api.set_pref('lyricsOn', lyr.on); if (lyr.ref !== null) lyrLoad(lyr.ref); else lyrShow(); };
+  $('vizBig').onclick = () => novaBig(!$('viz').classList.contains('big'));
+  vizCv.onclick = () => novaBig(!$('viz').classList.contains('big'));
+  addEventListener('keydown', e => { if (e.key === 'Escape') novaBig(false); });
+  showViz = prefs.showViz !== false;
+  $('showViz').checked = showViz; $('autoFind').checked = prefs.autoFind !== false;
+  $('showViz').onchange = () => { showViz = $('showViz').checked; api.set_pref('showViz', showViz); viz.clear = true; vizSync(); };
+  $('autoFind').onchange = () => api.set_pref('autoFind', $('autoFind').checked);
+  $('defFolder').textContent = $('defFolder').title = s.settings.folder;
+  $('defChoose').onclick = async () => { const f = await api.choose_folder(true); $('defFolder').textContent = $('defFolder').title = $('folder').textContent = $('folder').title = f; };
+  const tab = which => {
+    for (const [name, page] of [['tabMain', 'pageMain'], ['tabPlayer', 'pagePlayer'], ['tabSettings', 'pageSettings']]) { $(page).hidden = name !== which; $(name).classList.toggle('on', name === which); }
+    if (which === 'tabMain') $('pageMain').insertBefore($('deck'), $('choices'));
+    if (which === 'tabPlayer') { $('pagePlayer').appendChild($('deck')); loadLibrary(); }
+    api.set_pref('tab', which);
+  };
+  for (const name of ['tabMain', 'tabPlayer', 'tabSettings']) $(name).onclick = () => tab(name);
+  voice.level = prefs.voiceLevel || 'all';
+  voice.name = prefs.voiceName || voice.name;
+  const nv = await api.nv_status();
+  for (const v of nv.voices.filter(v => v.lang === 'en')) $('voiceName').add(new Option(v.name, v.id));
+  if (!$('voiceName').length) $('voiceName').add(new Option('Windows voice', voice.name));
+  $('voiceName').value = voice.name; $('voiceLevel').value = voice.level;
+  $('voiceLevel').onchange = () => { voice.level = $('voiceLevel').value; api.set_pref('voiceLevel', voice.level); if (voice.level === 'off') voiceStop(); };
+  $('voiceName').onchange = () => { voice.name = $('voiceName').value; api.set_pref('voiceName', voice.name); };
+  $('voiceTest').onclick = () => { voiceStop(); say('Spatial Unleash. Your music, all around you.', { force: true }); };
+  pcVolume = prefs.pcVolume ?? 70;
+  mon.onended = () => { if (local) { monStop(); playerTick(); renderLibrary(); } };
+  $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+  $('search').oninput = renderLibrary;
+  $('rescan').onclick = loadLibrary;
+  $('openFiles').onclick = async () => { lib = await api.open_surround_files(); renderLibrary(); };
+  mode = s.settings.mode;
+  $('method').value = s.settings.method;
+  $('format').value = s.settings.format;
+  $('folder').textContent = $('folder').title = s.settings.folder;
+  smartReady = s.smart.ready;
+  if (!smartReady) { $('method').value = 'standard'; $('method').options[0].disabled = true; }
+  options();
+  render(s.state);
+  const added = async call => {
+    const before = document.querySelectorAll('.track').length, st = await call();
+    render(st);
+    const fresh = st.tracks.slice(before), ready = fresh.filter(t => t.ok).length, left = fresh.length - ready;
+    if (fresh.length) say(`${ready === 1 ? 'One track' : ready + ' tracks'} added.` + (left ? ` ${left === 1 ? 'One file was' : left + ' files were'} left out.` : ''));
+  };
+  $('addFiles').onclick = () => added(() => api.add_files());
+  $('addFolder').onclick = () => added(() => api.add_folder());
+  $('clear').onclick = async () => render(await api.clear());
+  $('choose').onclick = async () => { $('folder').textContent = $('folder').title = await api.choose_folder(); };
+  $('open').onclick = () => api.open_folder();
+  $('mode').onchange = async () => { mode = $('mode').value; render(await api.set_option('mode', mode)); };
+  $('method').onchange = async () => render(await api.set_option('method', $('method').value));
+  $('format').onchange = async () => { const s = await api.set_option('format', $('format').value); options(); render(s); };
+  $('create').onclick = async () => render(await api.create());
+  $('cancel').onclick = () => api.cancel();
+  $('jobStop').onclick = () => api.cancel();
+  $('jobHide').onclick = $('jobClose').onclick = () => { $('job').hidden = true; };
+  $('jobOpen').onclick = () => api.open_folder();
+  wanted = s.settings.device || 'pc';
+  $('device').onchange = () => { wanted = $('device').value; showVolume(); };
+  $('find').onclick = async () => { await api.search_devices(); playerTick(); };
+  $('pause').onclick = async () => { if (local) { if (mon.paused) await mon.play(); else mon.pause(); } else await api.control(paused ? 'play' : 'pause'); playerTick(); };
+  $('stop').onclick = async () => { if (!local) await api.control('stop'); monStop(); playerTick(); renderLibrary(); };
+  $('vol').oninput = () => {
+    if ($('device').value !== 'pc') { sendVolume($('device').value, +$('vol').value); return; }
+    pcVolume = +$('vol').value;
+    if (local && monitor.out) monitor.out.gain.value = pcVolume / 100;
+  };
+  $('vol').onchange = () => { if ($('device').value === 'pc') api.set_pref('pcVolume', pcVolume); };
+  soundbar = prefs.tvSoundbar || '';
+  $('soundbar').onchange = () => { soundbar = $('soundbar').value; api.set_pref('tvSoundbar', soundbar).then(showVolume); };
+  playerTick(); setInterval(playerTick, 1500);
+  if (prefs.tab === 'tabPlayer') tab('tabPlayer');
+});
+</script>
+</body>
+</html>
